@@ -57,6 +57,7 @@
 import { showError } from '@nextcloud/dialogs'
 import { validateFilename } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
+import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -231,7 +232,14 @@ export default {
 
 			this.loading = false
 
-			this.openViewer(filePath, [fileData], fileData)
+			if (IS_DESKTOP) {
+				// The desktop client's own Viewer shows text read-only and has no editor for
+				// whiteboards or office documents: a new file goes to the web browser, where it can
+				// be edited, by others in the conversation too
+				window.open(generateUrl(`/f/${fileData.fileid}`), '_blank')
+			} else {
+				this.openViewer(filePath, [fileData], fileData)
+			}
 
 			this.closeModal()
 		},
