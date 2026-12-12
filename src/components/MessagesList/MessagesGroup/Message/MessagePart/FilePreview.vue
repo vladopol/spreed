@@ -89,7 +89,7 @@
 			variant="secondary"
 			size="small"
 			:aria-label="removeAriaLabel"
-			@click.stop.prevent="handleClick">
+			@click.stop.prevent="$emit('removeFile', file.id)">
 			<template #icon>
 				<IconClose :size="20" />
 			</template>
@@ -128,6 +128,7 @@ import { useUploadStore } from '../../../../../stores/upload.ts'
 import { isClassifiedConversation } from '../../../../../utils/conversation.ts'
 import { generatePreviewUrl, generatePublicShareDownloadUrl, generatePublicSharePreviewUrl } from '../../../../../utils/davUtils.ts'
 import { getFileExtension, sanitizeFileName } from '../../../../../utils/fileUpload.ts'
+import { getFileKeys } from '../../../../../utils/message.ts'
 import { canPlayAudio } from '../../../../../utils/sounds.js'
 
 const PREVIEW_TYPE = {
@@ -279,7 +280,7 @@ export default {
 				return ''
 			}
 
-			const size = this.uploadStore.skipCompression
+			const size = this.uploadStore.originalQuality
 				? this.uploadFile.totalSize
 				: this.uploadStore.compressedFileSizes[this.referenceId] ?? this.uploadFile.totalSize
 			return size ? formatFileSize(size, true) : ''
@@ -608,7 +609,6 @@ export default {
 
 		handleClick(event) {
 			if (this.isUploadEditor) {
-				this.$emit('removeFile', this.file.id)
 				return
 			}
 
@@ -630,7 +630,7 @@ export default {
 
 			if (this.itemType === SHARED_ITEM.TYPES.MEDIA && this.isSharedItems) {
 				const getRevertedList = (items) => Object.values(items).reverse()
-					.map((item) => item.messageParameters.file)
+					.flatMap((item) => getFileKeys(item).map((key) => item.messageParameters[key]))
 
 				// Get available media files from store and put them to the list to navigate through slides
 				list = getRevertedList(this.sharedItemsStore.sharedItems(this.token).media)

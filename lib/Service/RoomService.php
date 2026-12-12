@@ -244,6 +244,11 @@ class RoomService {
 		}
 
 		if ($objectType === Room::OBJECT_TYPE_EXTERNAL_CALL) {
+			// Lowercase only, so the same meeting can not be created twice with different casing
+			if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $objectId)) {
+				throw new CreationException(CreationException::REASON_OBJECT_ID);
+			}
+
 			try {
 				$room = $this->manager->getRoomByObject(Room::OBJECT_TYPE_EXTERNAL_CALL, $objectId);
 				throw new CreationException(CreationException::REASON_OBJECT, $room);
@@ -712,39 +717,7 @@ class RoomService {
 			return;
 		}
 
-		if ($room->isClassified() && $newType === Room::TYPE_PUBLIC) {
-			// Classified conversations can never be turned into a public link
-			// (which would also allow guest access).
-			throw new TypeException(TypeException::REASON_CLASSIFIED);
-		}
-
-		if (!$allowSwitchingOneToOne && $oldType === Room::TYPE_ONE_TO_ONE) {
-			throw new TypeException(TypeException::REASON_TYPE);
-		}
-
-		if ($oldType === Room::TYPE_ONE_TO_ONE_FORMER) {
-			throw new TypeException(TypeException::REASON_TYPE);
-		}
-
-		if ($oldType === Room::TYPE_NOTE_TO_SELF) {
-			throw new TypeException(TypeException::REASON_TYPE);
-		}
-
-		if (!in_array($newType, [Room::TYPE_GROUP, Room::TYPE_PUBLIC, Room::TYPE_ONE_TO_ONE_FORMER], true)) {
-			throw new TypeException(TypeException::REASON_VALUE);
-		}
-
-		if ($newType === Room::TYPE_ONE_TO_ONE_FORMER && $oldType !== Room::TYPE_ONE_TO_ONE) {
-			throw new TypeException(TypeException::REASON_VALUE);
-		}
-
-		if ($room->getBreakoutRoomMode() !== BreakoutRoom::MODE_NOT_CONFIGURED) {
-			throw new TypeException(TypeException::REASON_BREAKOUT_ROOM);
-		}
-
-		if ($room->getObjectType() === BreakoutRoom::PARENT_OBJECT_TYPE) {
-			throw new TypeException(TypeException::REASON_BREAKOUT_ROOM);
-		}
+		$this->validateRoomTypeSwitch($room, $oldType, $newType, $allowSwitchingOneToOne);
 
 		$event = new BeforeRoomModifiedEvent($room, ARoomModifiedEvent::PROPERTY_TYPE, $newType, $oldType);
 		$this->dispatcher->dispatchTyped($event);
@@ -764,7 +737,7 @@ class RoomService {
 			$delete->delete('talk_attendees')
 				->where($delete->expr()->eq('room_id', $delete->createNamedParameter($room->getId(), IQueryBuilder::PARAM_INT)))
 				->andWhere($delete->expr()->in('participant_type', $delete->createNamedParameter([Participant::GUEST, Participant::GUEST_MODERATOR, Participant::USER_SELF_JOINED], IQueryBuilder::PARAM_INT_ARRAY)))
-				->andWhere($delete->expr()->neq('actor_type', $delete->createNamedParameter(Attendee::ACTOR_EMAILS, IQueryBuilder::PARAM_INT)));
+				->andWhere($delete->expr()->neq('actor_type', $delete->createNamedParameter(Attendee::ACTOR_EMAILS)));
 			$delete->executeStatement();
 		}
 
@@ -776,13 +749,16 @@ class RoomService {
 	 * @throws PasswordException|TypeException
 	 */
 	public function makePublicWithPassword(Room $room, #[SensitiveParameter] string $password): void {
-		if ($room->getType() === Room::TYPE_PUBLIC) {
+		$oldType = $room->getType();
+		if ($oldType === Room::TYPE_PUBLIC) {
 			return;
 		}
 
-		if ($room->getType() !== Room::TYPE_GROUP) {
+		if ($oldType !== Room::TYPE_GROUP) {
 			throw new TypeException(TypeException::REASON_TYPE);
 		}
+
+		$this->validateRoomTypeSwitch($room, $oldType, Room::TYPE_PUBLIC, false);
 
 		if ($password === '') {
 			throw new PasswordException(PasswordException::REASON_VALUE, $this->l10n->t('Password needs to be set'));
@@ -1621,13 +1597,15 @@ class RoomService {
 	}
 
 	/**
-	 * @param Room $room
-	 * @param int $oldType
-	 * @param int $newType
-	 * @param bool $allowSwitchingOneToOne
-	 * @return void
+	 * @throws TypeException With the matching reason
 	 */
 	public function validateRoomTypeSwitch(Room $room, int $oldType, int $newType, bool $allowSwitchingOneToOne): void {
+		if ($room->isClassified() && $newType === Room::TYPE_PUBLIC) {
+			// Classified conversations can never be turned into a public link
+			// (which would also allow guest access).
+			throw new TypeException(TypeException::REASON_CLASSIFIED);
+		}
+
 		if (!$allowSwitchingOneToOne && $oldType === Room::TYPE_ONE_TO_ONE) {
 			throw new TypeException(TypeException::REASON_TYPE);
 		}

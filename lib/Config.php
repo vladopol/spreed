@@ -48,6 +48,8 @@ class Config {
 	public const string ALLOWED_GROUPS_SIP = 'sip_bridge_groups';
 	public const string ALLOWED_GROUPS_CONVERSATIONS = 'start_conversations';
 	public const string BREAKOUT_ROOMS_ENABLED = 'breakout_rooms';
+	public const string DEFAULT_ATTACHMENTS_ALLOW_EDIT = 'default_attachments_allow_edit';
+	public const string DEFAULT_ATTACHMENTS_ORIGINAL_QUALITY = 'default_attachments_original_quality';
 	public const string CONVERSATION_SUBFOLDERS = 'conversation_subfolders';
 	public const string CONVERSATIONS_FILES = 'conversations_files';
 	public const string CONVERSATIONS_FILES_PUBLIC_SHARES = 'conversations_files_public_shares';
@@ -59,7 +61,7 @@ class Config {
 	public const string GROUP_CHATS_FORCE_PASSWORDS_ENABLED = 'force_passwords';
 	public const string EXTERNAL_CALL_SERVICE = 'external_call_service';
 	public const string EXTERNAL_CALL_SERVICE_FRAME_ORIGINS = 'external_call_service_frame_origins';
-	public const string EXTERNAL_CALL_SERVICE_SHARED_SECRET = 'external_call_service_shared_secret';
+	public const string EXTERNAL_CALL_SERVICE_PUBLIC_KEY = 'external_call_service_public_key';
 	public const string EXTERNAL_CALL_SERVICE_AUTH_USER = 'external_call_service_auth_user';
 	public const string EXTERNAL_CALL_SERVICE_AUTH_PASSWORD = 'external_call_service_auth_password';
 	public const string EXTERNAL_CALL_SERVICE_IFRAME_FIELD = 'external_call_service_iframe_field';
@@ -569,20 +571,8 @@ class Config {
 		return $this->appConfig->getAppValueArray(self::EXTERNAL_CALL_SERVICE_FRAME_ORIGINS);
 	}
 
-	/**
-	 * Minimum length of the external call service shared secret. Shorter
-	 * secrets are not considered configured to improve security.
-	 */
-	protected const EXTERNAL_CALL_SERVICE_SECRET_MIN_LENGTH = 64;
-
-	public function getExternalCallServiceSharedSecret(): string {
-		$secret = $this->appConfig->getAppValueString(self::EXTERNAL_CALL_SERVICE_SHARED_SECRET);
-
-		if ($secret !== '' && strlen($secret) < self::EXTERNAL_CALL_SERVICE_SECRET_MIN_LENGTH) {
-			throw new \InvalidArgumentException('Invalid external call service secret length');
-		}
-
-		return $secret;
+	public function getExternalCallServicePublicKey(): string {
+		return $this->appConfig->getAppValueString(self::EXTERNAL_CALL_SERVICE_PUBLIC_KEY);
 	}
 
 	public function getExternalCallServiceAuthUser(): string {
@@ -598,13 +588,12 @@ class Config {
 	}
 
 	/**
-	 * Whether the external call service is configured to authenticate requests
-	 * via the `x-nextcloud-talk-external-service` header. Requires the service
-	 * URL to be set and the shared secret to have a minimum length.
+	 * Whether the external call service is configured: the service URL and
+	 * the public key to verify its requests are set.
 	 */
 	public function isExternalCallServiceConfigured(): bool {
 		return $this->getExternalCallService() !== null
-			&& $this->getExternalCallServiceSharedSecret() !== '';
+			&& $this->getExternalCallServicePublicKey() !== '';
 	}
 
 	/**
@@ -868,6 +857,22 @@ class Config {
 		$data = substr($ticket, 0, $lastColon);
 		$hash = hash_hmac('sha256', $data, $secret);
 		return hash_equals($hash, substr($ticket, $lastColon + 1));
+	}
+
+	public function getFederationSignalingAuthTicket(string $hostSignalingServer, string $hostNextcloudServer): string {
+		$timestamp = $this->timeFactory->getTime();
+		$data = [
+			'iss' => $this->urlGenerator->getAbsoluteURL(''),
+			'iat' => $timestamp,
+			'exp' => $timestamp + 60,  // Valid for 1 minute.
+			'sub' => $hostSignalingServer,
+			'nc' => $hostNextcloudServer,
+		];
+
+		$alg = $this->getSignalingTokenAlgorithm();
+		$secret = $this->getSignalingTokenPrivateKey($alg);
+		$token = JWT::encode($data, $secret, $alg);
+		return $token;
 	}
 
 	public function getGridVideosLimit(): int {

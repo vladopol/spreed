@@ -312,7 +312,9 @@
                                 "type": "object",
                                 "required": [
                                     "allowed",
-                                    "conversation-subfolders"
+                                    "conversation-subfolders",
+                                    "default-allow-edit",
+                                    "default-original-quality"
                                 ],
                                 "properties": {
                                     "allowed": {
@@ -326,6 +328,14 @@
                                     "conversation-subfolders": {
                                         "type": "boolean",
                                         "description": "Whether per-conversation subfolders are used for attachments"
+                                    },
+                                    "default-allow-edit": {
+                                        "type": "boolean",
+                                        "description": "Whether shared files are editable by default"
+                                    },
+                                    "default-original-quality": {
+                                        "type": "boolean",
+                                        "description": "Whether images are uploaded in original quality by default"
                                     }
                                 }
                             },
@@ -2509,6 +2519,18 @@
                     "nextcloudServer": {
                         "type": "string",
                         "description": "URL of the Nextcloud server for federation"
+                    },
+                    "joinAuthParams": {
+                        "type": "object",
+                        "description": "Authentication parameters for the federation join request",
+                        "required": [
+                            "token"
+                        ],
+                        "properties": {
+                            "token": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "helloAuthParams": {
                         "type": "object",
@@ -15303,6 +15325,44 @@
                             }
                         }
                     },
+                    "404": {
+                        "description": "Room can not be found or Matterbridge is disabled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "error"
+                                                    ],
+                                                    "properties": {
+                                                        "error": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "Current user is not logged in",
                         "content": {
@@ -15427,6 +15487,44 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/MatterbridgeProcessState"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Room can not be found or Matterbridge is disabled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "error"
+                                                    ],
+                                                    "properties": {
+                                                        "error": {
+                                                            "type": "string"
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -15581,6 +15679,44 @@
                             }
                         }
                     },
+                    "404": {
+                        "description": "Room can not be found or Matterbridge is disabled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "error"
+                                                    ],
+                                                    "properties": {
+                                                        "error": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "406": {
                         "description": "Deleting bridge is not possible",
                         "content": {
@@ -15721,6 +15857,44 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/MatterbridgeProcessState"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Room can not be found or Matterbridge is disabled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "error"
+                                                    ],
+                                                    "properties": {
+                                                        "error": {
+                                                            "type": "string"
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -17101,6 +17275,44 @@
                                 "schema": {
                                     "type": "string",
                                     "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Poll is not closed yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "error"
+                                                    ],
+                                                    "properties": {
+                                                        "error": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -18965,7 +19177,7 @@
             "post": {
                 "operationId": "room-create-room",
                 "summary": "Create a room with a user, a group or a circle",
-                "description": "With the `conversation-creation-all` capability a lot of new options where introduced. Before that only `$roomType`, `$roomName`, `$objectType` and `$objectId` were supported all the time, and `$password` with the `conversation-creation-password` capability In case the `$roomType` is {@see Room::TYPE_ONE_TO_ONE} only the `$invite` or `$participants` parameter is supported.\nThe endpoint can also be used unauthenticated by an external call service by signing the request with the configured shared secret via the `x-nextcloud-talk-external-service-random` and `x-nextcloud-talk-external-service-checksum` headers (SHA256-HMAC of the random seed and the `$owner` user ID).",
+                "description": "With the `conversation-creation-all` capability a lot of new options where introduced. Before that only `$roomType`, `$roomName`, `$objectType` and `$objectId` were supported all the time, and `$password` with the `conversation-creation-password` capability In case the `$roomType` is {@see Room::TYPE_ONE_TO_ONE} only the `$invite` or `$participants` parameter is supported.\nThe endpoint can also be used unauthenticated by an external call service by signing the request with its private key via the `x-nextcloud-talk-external-service-jwt` header.",
                 "tags": [
                     "room"
                 ],
@@ -19127,7 +19339,7 @@
                                     "owner": {
                                         "type": "string",
                                         "default": "",
-                                        "description": "User ID that will be used as actor and made owner of the conversation. Required when the request is authenticated via the `x-nextcloud-talk-external-service-random` and `x-nextcloud-talk-external-service-checksum` headers, otherwise ignored."
+                                        "description": "User ID that will be used as actor and made owner of the conversation. Required when the request is authenticated as external call service, otherwise ignored."
                                     },
                                     "preset": {
                                         "type": "string",
@@ -19154,17 +19366,9 @@
                         }
                     },
                     {
-                        "name": "x-nextcloud-talk-external-service-random",
+                        "name": "x-nextcloud-talk-external-service-jwt",
                         "in": "header",
-                        "description": "Random seed (at least 32 bytes) used together with the owner user ID to generate the SHA256-HMAC request checksum",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "x-nextcloud-talk-external-service-checksum",
-                        "in": "header",
-                        "description": "SHA256-HMAC checksum over the concatenation of the random seed and the owner user ID, signed with the shared external call service secret, to verify authenticity from the external call service",
+                        "description": "ES384 JWT signed with the private key of the external call service, with the claims `iat`, `exp` (at most 60 seconds after `iat`), `jti` (unique, at least 32 characters), `method`, `uri` (request URI including web root and query string, e.g. `/ocs/v2.php/apps/spreed/…`) and `body` (SHA256 hex of the raw request body)",
                         "schema": {
                             "type": "string"
                         }
@@ -19949,6 +20153,7 @@
             "put": {
                 "operationId": "room-rename-room",
                 "summary": "Rename a room",
+                "description": "The endpoint can also be used unauthenticated by an external call service for its own conversations, by signing the request with its private key via the `x-nextcloud-talk-external-service-jwt` header.",
                 "tags": [
                     "room"
                 ],
@@ -19974,6 +20179,11 @@
                                     "roomName": {
                                         "type": "string",
                                         "description": "New name"
+                                    },
+                                    "owner": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "User ID of an owner of the conversation that will be used as actor. Required when the request is authenticated as external call service, otherwise ignored."
                                     }
                                 }
                             }
@@ -20000,6 +20210,14 @@
                         "schema": {
                             "type": "string",
                             "pattern": "^[a-z0-9]{4,30}$"
+                        }
+                    },
+                    {
+                        "name": "x-nextcloud-talk-external-service-jwt",
+                        "in": "header",
+                        "description": "ES384 JWT signed with the private key of the external call service, with the claims `iat`, `exp` (at most 60 seconds after `iat`), `jti` (unique, at least 32 characters), `method`, `uri` (request URI including web root and query string, e.g. `/ocs/v2.php/apps/spreed/…`) and `body` (SHA256 hex of the raw request body)",
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {
@@ -21640,21 +21858,23 @@
                     }
                 ],
                 "requestBody": {
-                    "required": false,
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "type": "object",
+                                "required": [
+                                    "owner"
+                                ],
                                 "properties": {
+                                    "owner": {
+                                        "type": "string",
+                                        "description": "User ID of an owner of the conversation that will be used as actor"
+                                    },
                                     "participants": {
                                         "$ref": "#/components/schemas/InvitationList",
                                         "default": [],
                                         "description": "List of participants the conversation should have grouped by type"
-                                    },
-                                    "owner": {
-                                        "type": "string",
-                                        "default": "",
-                                        "description": "User ID of an owner of the conversation that will be used as actor"
                                     }
                                 }
                             }
@@ -21685,17 +21905,9 @@
                         }
                     },
                     {
-                        "name": "x-nextcloud-talk-external-service-random",
+                        "name": "x-nextcloud-talk-external-service-jwt",
                         "in": "header",
-                        "description": "Random seed (at least 32 bytes) used together with the owner user ID to generate the SHA256-HMAC request checksum",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "x-nextcloud-talk-external-service-checksum",
-                        "in": "header",
-                        "description": "SHA256-HMAC checksum over the concatenation of the random seed and the owner user ID, signed with the shared external call service secret, to verify authenticity from the external call service",
+                        "description": "ES384 JWT signed with the private key of the external call service, with the claims `iat`, `exp` (at most 60 seconds after `iat`), `jti` (unique, at least 32 characters), `method`, `uri` (request URI including web root and query string, e.g. `/ocs/v2.php/apps/spreed/…`) and `body` (SHA256 hex of the raw request body)",
                         "schema": {
                             "type": "string"
                         }

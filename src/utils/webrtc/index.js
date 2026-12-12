@@ -11,9 +11,10 @@ import { fetchSignalingSettings } from '../../services/signalingService.js'
 import store from '../../store/index.js'
 import pinia from '../../stores/pinia.ts'
 import { useTokenStore } from '../../stores/token.ts'
-import { isIOS, isSafari } from '../browserCheck.ts'
+import { isWebKit } from '../browserCheck.ts'
 import CancelableRequest from '../CancelableRequest.ts'
 import Encryption from '../e2ee/encryption.js'
+import { convertToUnix } from '../formattedTime.ts'
 import Signaling from '../signaling.js'
 import SignalingTypingHandler from '../SignalingTypingHandler.js'
 import CallAnalyzer from './analyzers/CallAnalyzer.js'
@@ -247,6 +248,20 @@ function setupWebRtc() {
 	}
 }
 
+// Minimum time (in seconds) that the TURN credentials must still be valid to join a call
+const MIN_TURN_CREDENTIALS_VALIDITY = 2 * 3_600
+
+/**
+ * Check if the TURN credentials expire soon (expiration time is the first part of the user name)
+ *
+ * @return {boolean}
+ */
+function turnCredentialsExpireSoon() {
+	const username = signaling.settings.turnservers?.[0]?.username
+	const expiration = Number.parseInt(String(username ?? '').split(':')[0], 10)
+	return !!expiration && expiration - convertToUnix(Date.now()) < MIN_TURN_CREDENTIALS_VALIDITY
+}
+
 /**
  * Join the given conversation on the respective signaling server with the given sessionId
  *
@@ -290,6 +305,10 @@ async function signalingJoinConversation(token, sessionId) {
  */
 async function signalingJoinCall(token, flags, silent, recordingConsent, silentFor, options = {}) {
 	if (tokensInSignaling[token]) {
+		if (turnCredentialsExpireSoon()) {
+			signaling.setSettings(await getSignalingSettings(token))
+		}
+
 		pendingJoinCallToken = token
 
 		// A new call is being joined, so the call view mounted for it has to
@@ -307,7 +326,7 @@ async function signalingJoinCall(token, flags, silent, recordingConsent, silentF
 			callAnalyzer = new CallAnalyzer(localMediaModel, null, callParticipantCollection)
 		}
 
-		const mixAudio = isIOS || isSafari
+		const mixAudio = isWebKit
 		callParticipantsAudioPlayer = new CallParticipantsAudioPlayer(callParticipantCollection, mixAudio)
 
 		const _signaling = signaling

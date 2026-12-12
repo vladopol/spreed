@@ -34,11 +34,11 @@
 				<ReactionsWrapper
 					v-if="Object.keys(message.reactions).length"
 					:id="message.id"
+					v-model:isEmojiPickerOpen="isFollowUpEmojiPickerOpen"
 					:token="message.token"
 					:canReact="canReact"
 					:showControls="isHovered || isFollowUpEmojiPickerOpen"
-					:isSelfActor
-					@emojiPickerToggled="toggleFollowUpEmojiPicker" />
+					:isSelfActor />
 			</MessageBody>
 		</div>
 
@@ -347,10 +347,6 @@ export default {
 				showSuccess(t('spreed', 'Message deleted successfully'))
 			}
 		},
-
-		toggleFollowUpEmojiPicker() {
-			this.isFollowUpEmojiPickerOpen = !this.isFollowUpEmojiPickerOpen
-		},
 	},
 }
 </script>
@@ -468,7 +464,6 @@ export default {
 				border: 1px solid var(--color-border-dark);
 			}
 		}
-
 	}
 	// END Split view
 
@@ -494,15 +489,12 @@ export default {
 
 }
 
-.message--highlighted {
-	animation: highlight-animation 5s 1;
-	border-radius: 8px;
+.message--highlighted .message-body {
+	animation: highlight-animation 3.5s 1;
 }
 
 @keyframes highlight-animation {
-	0% { background-color: var(--color-background-hover); }
-	50% { background-color: var(--color-background-hover); }
-	100% { background-color: rgba(var(--color-background-hover), 0); }
+	0% { background-color: var(--color-background-selection, var(--color-background-hover)); }
 }
 
 .message-buttons-bar-wrapper {

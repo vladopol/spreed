@@ -6,7 +6,7 @@
 import util from 'util'
 import adapter from 'webrtc-adapter'
 import WildEmitter from 'wildemitter'
-import { isSafari } from '../../browserCheck.ts'
+import { isWebKit } from '../../browserCheck.ts'
 
 /**
  * @param {object} stream the stream object.
@@ -355,6 +355,18 @@ function mungeSdpForSimulcasting(sdp) {
 }
 /* eslint-enable */
 
+// Firefox caps VP8/VP9 max-fs at ~QHD (12288); raise it to fit the shared screen
+/**
+ * @param {string} sdp the SDP string to munge
+ * @param {MediaStreamTrack} [track] the screen video track
+ * @return {string} the updated SDP string
+ */
+function mungeSdpForScreenMaxFs(sdp, track) {
+	const { width = 0, height = 0 } = track?.getSettings() ?? {}
+	const screenMaxFs = Math.ceil(width / 16) * Math.ceil(height / 16)
+	return sdp.replace(/max-fs=(\d+)/g, (match, maxFs) => 'max-fs=' + Math.max(maxFs, screenMaxFs))
+}
+
 Peer.prototype.offer = async function(options) {
 	const sendVideo = this.sendVideoIfAvailable && this.type !== 'screen'
 	if (sendVideo && this.enableSimulcast && adapter.browserDetails.browser === 'firefox') {
@@ -367,11 +379,18 @@ Peer.prototype.offer = async function(options) {
 			if (!parameters) {
 				parameters = {}
 			}
+			// The layers are listed in ascending order: the order of the
+			// streams in the "a=simulcast" send direction is the order of
+			// preference, the first one being the most preferred (RFC 8853),
+			// so the lowest layer is the one kept when the bandwidth is too low
+			// for all of them. Janus is told about this order with "rid_order"
+			// in the offer.
 			parameters.encodings = [
 				{
-					rid: 'h',
+					rid: 'l',
 					active: true,
-					maxBitrate: this.maxBitrates.high,
+					maxBitrate: this.maxBitrates.low,
+					scaleResolutionDownBy: 4,
 				},
 				{
 					rid: 'm',
@@ -380,10 +399,9 @@ Peer.prototype.offer = async function(options) {
 					scaleResolutionDownBy: 2,
 				},
 				{
-					rid: 'l',
+					rid: 'h',
 					active: true,
-					maxBitrate: this.maxBitrates.low,
-					scaleResolutionDownBy: 4,
+					maxBitrate: this.maxBitrates.high,
 				},
 			]
 			try {
@@ -404,15 +422,24 @@ Peer.prototype.offer = async function(options) {
 			}
 		}
 
+		// SDP munging only needed for Firefox screensharing (for screens above QHD)
+		if (this.type === 'screen' && adapter.browserDetails.browser === 'firefox') {
+			console.debug('Raising VP8/9 max-fs for Firefox screensharing')
+			offer.sdp = mungeSdpForScreenMaxFs(offer.sdp, this.parent.localScreen?.getVideoTracks()[0])
+		}
+
 		this.pc.setLocalDescription(offer).then(function() {
-			if (this.parent.config.nick) {
-				// The offer is a RTCSessionDescription that only serializes
-				// its own attributes to JSON, so if extra attributes are needed
-				// a regular object has to be sent instead.
+			// Janus assumes by default that the highest layer comes first, so
+			// it needs to be told that the Firefox layers are in ascending order.
+			const ridOrderLmh = sendVideo && this.enableSimulcast && adapter.browserDetails.browser === 'firefox'
+			const nick = this.parent.config.nick
+			if (nick || ridOrderLmh) {
+				// RTCSessionDescription serializes only type and sdp, so extra fields need a plain object
 				offer = {
 					type: offer.type,
 					sdp: offer.sdp,
-					nick: this.parent.config.nick,
+					...(nick && { nick }),
+					...(ridOrderLmh && { rid_order: 'lmh' }),
 				}
 			}
 			this.send('offer', offer)
@@ -839,10 +866,10 @@ Peer.prototype._replaceTrack = async function(newTrack, oldTrack, stream) {
 			return
 		}
 
-		// When replacing with a null track on Safari the reference to the track is
+		// When replacing with a null track on WebKit the reference to the track is
 		// lost (setting trackDisabled is not enough). Therefore we keep the track
 		// intact and don't replace it with a null track.
-		if (sender.track && newTrack && !newTrack.enabled && !isSafari) {
+		if (sender.track && newTrack && !newTrack.enabled && !isWebKit) {
 			// Replace with a null track to stop the sender.
 			newTrack = null
 		}

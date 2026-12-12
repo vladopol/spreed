@@ -754,6 +754,11 @@ class ChatController extends AEnvironmentAwareOCSController {
 		'token' => '[a-z0-9]{4,30}',
 	])]
 	public function shareObjectToChat(string $objectType, string $objectId, string $metaData = '', string $actorDisplayName = '', string $referenceId = '', int $threadId = 0): DataResponse {
+		if ($objectType === 'talk-poll') {
+			// Polls can only be posted via the PollController
+			return new DataResponse(['error' => 'object'], Http::STATUS_BAD_REQUEST);
+		}
+
 		[$actorType, $actorId] = $this->getActorInfo($actorDisplayName);
 		if (!$actorId) {
 			return new DataResponse(['error' => 'actor'], Http::STATUS_NOT_FOUND);
@@ -954,10 +959,11 @@ class ChatController extends AEnvironmentAwareOCSController {
 		 */
 
 		$attendee = $this->participant->getAttendee();
+		// Reactions and silent system messages don't update last_message, so the newest known id can be past it
+		$setToMessage = $this->isValidReadMarker($lastKnownMessageId) ? $lastKnownMessageId : $this->room->getLastMessageId();
 		if ($lookIntoFuture && $setReadMarker === 1
-			&& $lastKnownMessageId > $attendee->getLastReadMessage()
-			&& $this->isValidReadMarker($lastKnownMessageId)) {
-			$this->participantService->updateLastReadMessage($this->participant, $lastKnownMessageId);
+			&& $setToMessage > $attendee->getLastReadMessage()) {
+			$this->participantService->updateLastReadMessage($this->participant, $setToMessage);
 		}
 
 		$currentUser = $this->userManager->get($this->userId);

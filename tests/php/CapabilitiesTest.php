@@ -177,6 +177,8 @@ class CapabilitiesTest extends TestCase {
 					'attachments' => [
 						'allowed' => false,
 						'conversation-subfolders' => false,
+						'default-allow-edit' => false,
+						'default-original-quality' => false,
 					],
 					'call' => [
 						'enabled' => true,
@@ -377,6 +379,8 @@ class CapabilitiesTest extends TestCase {
 			->willReturnMap([
 				['backgrounds_default_for_users', true, true],
 				['backgrounds_upload_users', true, true],
+				['default_attachments_allow_edit', true],
+				['default_attachments_original_quality', true],
 			]);
 
 		$this->appConfig->method('getAppValueInt')
@@ -413,6 +417,8 @@ class CapabilitiesTest extends TestCase {
 					'attachments' => [
 						'allowed' => true,
 						'conversation-subfolders' => true,
+						'default-allow-edit' => true,
+						'default-original-quality' => true,
 						'folder' => '/Talk',
 					],
 					'call' => [

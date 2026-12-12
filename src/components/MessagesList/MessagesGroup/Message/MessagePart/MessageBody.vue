@@ -78,7 +78,7 @@
 				dir="auto"
 				:interactive="message.markdown && isEditable"
 				:useExtendedMarkdown="message.markdown"
-				:referenceLimit="1"
+				:referenceLimit="referenceLimit"
 				referenceInteractiveOptIn
 				@interactTodo="handleInteraction" />
 		</div>
@@ -221,6 +221,7 @@ import { useActorStore } from '../../../../../stores/actor.ts'
 import { useChatExtrasStore } from '../../../../../stores/chatExtras.ts'
 import { usePollsStore } from '../../../../../stores/polls.ts'
 import { useUploadStore } from '../../../../../stores/upload.ts'
+import { isClassifiedConversation } from '../../../../../utils/conversation.ts'
 import { formatDateTime } from '../../../../../utils/formattedTime.ts'
 import {
 	getFileKeys,
@@ -414,6 +415,10 @@ export default {
 			return this.$store.getters.conversation(this.message.token)
 		},
 
+		referenceLimit() {
+			return isClassifiedConversation(this.conversation) ? 0 : 1
+		},
+
 		hasRetentionPeriod() {
 			return this.conversation.objectType === CONVERSATION.OBJECT_TYPE.EVENT
 				|| this.conversation.objectType === CONVERSATION.OBJECT_TYPE.PHONE_TEMPORARY
@@ -596,6 +601,14 @@ export default {
 			// also parse mentions
 			newMessageText = parseMentions(newMessageText, this.message.messageParameters)
 			try {
+				if (this.isScheduledMessage) {
+					await this.chatExtrasStore.editScheduledMessage(this.message.token, this.message.id, {
+						message: newMessageText,
+						sendAt: this.message.timestamp,
+						silent: this.message.silent,
+					})
+					return
+				}
 				await this.$store.dispatch('editMessage', {
 					token: this.message.token,
 					messageId: this.message.id,

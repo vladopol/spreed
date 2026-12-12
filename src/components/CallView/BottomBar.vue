@@ -64,7 +64,7 @@ const remoteControlButton = useTemplateRef<HTMLElement>('remoteControlButton')
 let unmountRemoteControlButton: (() => void) | null = null
 onMounted(() => {
 	if (isDesktop && remoteControlButton.value) {
-		unmountRemoteControlButton = window.OCA.Talk.Desktop.remoteControl?.mountCallButton?.(remoteControlButton.value) ?? null
+		unmountRemoteControlButton = window.OCA.Talk.Desktop?.remoteControl?.mountCallButton?.(remoteControlButton.value) ?? null
 	}
 })
 onUnmounted(() => unmountRemoteControlButton?.())

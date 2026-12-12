@@ -184,6 +184,8 @@ class Capabilities implements IPublicCapability {
 			'allowed',
 			'folder',
 			'conversation-subfolders',
+			'default-allow-edit',
+			'default-original-quality',
 		],
 		'call' => [
 			'predefined-backgrounds',
@@ -278,6 +280,8 @@ class Capabilities implements IPublicCapability {
 					'allowed' => $user instanceof IUser && $user->getBackendClassName() !== UserBackend::class,
 					// 'folder' => string,
 					'conversation-subfolders' => $this->talkConfig->isConversationSubfoldersEnabled(),
+					'default-allow-edit' => $this->appConfig->getAppValueBool(Config::DEFAULT_ATTACHMENTS_ALLOW_EDIT),
+					'default-original-quality' => $this->appConfig->getAppValueBool(Config::DEFAULT_ATTACHMENTS_ORIGINAL_QUALITY),
 				],
 				'call' => [
 					'enabled' => ((int)$this->serverConfig->getAppValue('spreed', 'start_calls', (string)Room::START_CALL_EVERYONE)) !== Room::START_CALL_NOONE,
