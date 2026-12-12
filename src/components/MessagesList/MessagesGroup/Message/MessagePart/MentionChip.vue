@@ -174,6 +174,9 @@ export default {
 	// Overwrite NcChip styles to have inline size from messages text
 	--chip-size: calc(4em / 3) !important;
 	display: inline-flex !important;
+	// Not wider than the message: a long name (e.g. a conversation mentioned via @all)
+	// otherwise overflows the bubble; NcChip already ellipsizes its text
+	max-width: 100% !important;
 	vertical-align: bottom !important;
 	margin-block-end: 2px !important;
 
