@@ -7,11 +7,15 @@
  *   — по дате: проверка раз в 10 минут (полночь, границы расписания), без обращения к серверу;
  *   — по команде сервера: событие notify_push «talk_decor_update» → перечитать календарь;
  *   — запасной путь: при возвращении в окно, если календарь старше 6 часов.
+ *
+ * Теме передаётся host: params, reducedMotion, isDesktop, а также inCall и onCall(fn) — вход в звонок и выход из
+ * него по хранилищу Talk (свои сессии в звонке), fn({ inCall }); onCall возвращает функцию отписки.
  */
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { reactive } from 'vue'
+import store from '../store/index.js'
 
 // Открытый ключ подписи тем (Ed25519, 32 байта). Закрытый — только у владельца, не на сервере.
 const PUBLIC_KEY = 'UvqF70gWsS9KikQcN8YTqdhEZVkMkJx/f3LSZ4kPVGw='
@@ -30,6 +34,30 @@ let calendarAt = 0
 let running = null // { id, version, instance }
 let started = false
 let loading = null
+
+const callListeners = new Set()
+let inCall = false
+
+/**
+ * Звонок: есть ли у этого клиента своя сессия в звонке какого-либо чата (participantsStore.inCall).
+ * Через хранилище, а не действия joinCall/leaveCall: так видно и завершение звонка модератором, и восстановление сессии.
+ */
+function watchCalls() {
+	store.watch(
+		(state) => Object.values(state.participantsStore?.inCall || {}).some((sessions) => sessions && Object.keys(sessions).length > 0),
+		(value) => {
+			inCall = value
+			for (const fn of [...callListeners]) {
+				try {
+					fn({ inCall: value })
+				} catch (e) {
+					console.error('talk_decor: onCall', e)
+				}
+			}
+		},
+		{ immediate: true },
+	)
+}
 
 const b64 = (s) => Uint8Array.from(atob(s.trim()), (c) => c.charCodeAt(0))
 
@@ -88,6 +116,7 @@ function stopTheme() {
 		}
 		running = null
 	}
+	callListeners.clear()
 	decorState.activeTheme = null
 }
 
@@ -107,7 +136,18 @@ async function apply() {
 	const url = await verifiedModuleUrl(theme)
 	try {
 		const mod = await import(/* webpackIgnore: true */ /* @vite-ignore */ url)
-		const instance = mod.default({ params, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, isDesktop: typeof IS_DESKTOP !== 'undefined' && IS_DESKTOP })
+		const instance = mod.default({
+			params,
+			reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+			isDesktop: typeof IS_DESKTOP !== 'undefined' && IS_DESKTOP,
+			get inCall() {
+				return inCall
+			},
+			onCall(fn) {
+				callListeners.add(fn)
+				return () => callListeners.delete(fn)
+			},
+		})
 		running = { id: theme.id, version: theme.version, params, instance }
 		decorState.activeTheme = theme.id
 	} finally {
@@ -157,6 +197,7 @@ export function initDecor() {
 		return
 	}
 	started = true
+	watchCalls()
 	// календарь запрашивается всегда: в десктопе capabilities могут быть недоступны через @nextcloud/capabilities;
 	// нет приложения на сервере — 404, оформление просто не включается
 	refresh()
