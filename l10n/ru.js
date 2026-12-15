@@ -2019,6 +2019,8 @@ OC.L10N.register(
     "Error while setting personal setting" : "Ошибка при сохранении персональных параметров",
     "Error while saving sounds setting" : "Не удалось сохранить параметры звука",
     "Compact conversations list" : "Компактный список обсуждений",
+    "Holiday decorations" : "Праздничное оформление",
+    "Seasonal effects in calls, the header and the conversations list" : "Иней в звонках, гирлянда в шапке и снег в списке обсуждений",
     "Chat appearance" : "Внешний вид чата",
     "Messages list" : "Список сообщений",
     "Message bubbles" : "Сообщения в пузырях",

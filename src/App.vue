@@ -20,6 +20,7 @@
 </template>
 
 <script>
+import { initDecor } from './decor/decorHost.js'
 import { getCurrentUser } from '@nextcloud/auth'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -505,6 +506,8 @@ export default {
 		if (!IS_DESKTOP) {
 			checkBrowser()
 		}
+		// Праздничное оформление с сервера (talk_decor): тема по календарю, подписанный пакет
+		initDecor()
 	},
 
 	methods: {

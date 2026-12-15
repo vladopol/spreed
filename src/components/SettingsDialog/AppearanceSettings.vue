@@ -20,6 +20,7 @@ import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
 import { useActorStore } from '../../stores/actor.ts'
 import { useSettingsStore } from '../../stores/settings.ts'
 import { useSoundsStore } from '../../stores/sounds.js'
+import { decorState, setDecorDisabled } from '../../decor/decorHost.js'
 
 const settingsUrl = generateUrl('/settings/user/notifications')
 const supportConversationsListStyle = getTalkConfig('local', 'conversations', 'list-style') !== undefined
@@ -33,6 +34,22 @@ const soundsStore = useSoundsStore()
 const chatAppearanceLoading = ref(false)
 const appearanceLoading = ref(false)
 const playSoundsLoading = ref(false)
+const decorLoading = ref(false)
+
+/**
+ * Личное включение праздничного оформления (talk_decor)
+ *
+ * @param value - показывать оформление
+ */
+async function toggleDecor(value: boolean) {
+	decorLoading.value = true
+	try {
+		await setDecorDisabled(!value)
+	} catch (exception) {
+		showError(t('spreed', 'Error while setting personal setting'))
+	}
+	decorLoading.value = false
+}
 
 const isGuest = computed(() => !actorStore.userId)
 
@@ -133,6 +150,15 @@ async function togglePlaySounds(value: boolean) {
 			</NcButton>
 		</NcFormBox>
 	</NcFormGroup>
+
+	<NcFormBox v-if="decorState.available && !isGuest">
+		<NcFormBoxSwitch
+			:modelValue="!decorState.disabled"
+			:label="t('spreed', 'Holiday decorations')"
+			:description="t('spreed', 'Seasonal effects in calls, the header and the conversations list')"
+			:disabled="decorLoading"
+			@update:modelValue="toggleDecor" />
+	</NcFormBox>
 
 	<NcFormBox>
 		<NcFormBoxSwitch
