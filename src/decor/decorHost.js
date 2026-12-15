@@ -10,7 +10,6 @@
  */
 
 import axios from '@nextcloud/axios'
-import { getCapabilities } from '@nextcloud/capabilities'
 import { generateOcsUrl } from '@nextcloud/router'
 import { reactive } from 'vue'
 
@@ -156,10 +155,8 @@ export function initDecor() {
 		return
 	}
 	started = true
-	const caps = getCapabilities()?.talk_decor
-	if (caps === undefined && getCapabilities()?.spreed === undefined) {
-		return // нет сведений о сервере
-	}
+	// календарь запрашивается всегда: в десктопе capabilities могут быть недоступны через @nextcloud/capabilities;
+	// нет приложения на сервере — 404, оформление просто не включается
 	refresh()
 	listenPush()
 	setInterval(() => apply().catch((e) => console.warn('talk_decor:', e?.message || e)), 10 * 60 * 1000)
