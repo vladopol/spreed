@@ -10,6 +10,7 @@
 		ref="videoContainer"
 		class="video-container"
 		:class="containerClass"
+		:data-decor-speaking="String(!placeholderForPromoted && !!isSpeaking)"
 		@mouseover="mouseover = true"
 		@mouseleave="mouseover = false"
 		@click="$emit('clickVideo')">
