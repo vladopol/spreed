@@ -22,6 +22,7 @@ export const decorState = reactive({
 	available: false, // на сервере есть оформление (для переключателя в настройках)
 	disabled: localStorage.getItem(LS_DISABLED) === '1',
 	activeTheme: null, // id запущенной темы
+	labels: null, // подписи выключателя от сервера — на языке пользователя
 })
 
 let calendar = null
@@ -55,6 +56,7 @@ async function fetchCalendar() {
 	calendar = res.data.ocs.data
 	calendarAt = Date.now()
 	decorState.available = true
+	decorState.labels = calendar.labels || null
 	if (typeof calendar.userDisabled === 'boolean') {
 		decorState.disabled = calendar.userDisabled
 		localStorage.setItem(LS_DISABLED, calendar.userDisabled ? '1' : '0')

@@ -154,8 +154,8 @@ async function togglePlaySounds(value: boolean) {
 	<NcFormBox v-if="decorState.available && !isGuest">
 		<NcFormBoxSwitch
 			:modelValue="!decorState.disabled"
-			:label="t('spreed', 'Holiday decorations')"
-			:description="t('spreed', 'Seasonal effects in calls, the header and the conversations list')"
+			:label="decorState.labels?.title || t('spreed', 'Holiday decorations')"
+			:description="decorState.labels?.description || t('spreed', 'Seasonal effects in calls, the header and the conversations list')"
 			:disabled="decorLoading"
 			@update:modelValue="toggleDecor" />
 	</NcFormBox>
