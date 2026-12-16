@@ -385,6 +385,15 @@ export default {
 	},
 
 	watch: {
+		isScreensharing(isScreensharing) {
+			// Stopped from the menu of the button, the button is gone before the menu reports it closed
+			// (NcActions closes on the next tick, and Vue drops the events of an unmounted component):
+			// the stale open state would open the menu of the next share's button right away
+			if (!isScreensharing) {
+				this.screenSharingMenuOpen = false
+			}
+		},
+
 		senderConnectionQualityIsBad(senderConnectionQualityIsBad) {
 			if (!senderConnectionQualityIsBad) {
 				return
