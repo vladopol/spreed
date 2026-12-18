@@ -43,6 +43,7 @@ export default class SpeakingMonitor extends TrackSink {
 
 		this._speaking = false
 		this._audioEnabled = false
+		this._stoppedSpeakingTimeout = undefined
 	}
 
 	_handleInputTrack(trackId, track) {
@@ -55,14 +56,22 @@ export default class SpeakingMonitor extends TrackSink {
 			this._clonedTrack = null
 		}
 
+		// The pending "stopped speaking" of the previous track would otherwise be
+		// reported for the new one.
+		clearTimeout(this._stoppedSpeakingTimeout)
+
+		// The previous monitor was stopped, so it will not report it any more.
+		const wasSpeaking = this._speaking
 		this._speaking = false
+		if (wasSpeaking) {
+			this._trigger(this._audioEnabled ? 'stoppedSpeaking' : 'stoppedSpeakingWhileMuted')
+		}
+
 		this._audioEnabled = false
 
 		if (!track) {
 			return
 		}
-
-		let timeout
 
 		this._audioEnabled = track.enabled
 
@@ -76,9 +85,7 @@ export default class SpeakingMonitor extends TrackSink {
 		this._audioMonitor = hark(new MediaStream([this._clonedTrack]))
 
 		this._audioMonitor.on('speaking', () => {
-			if (timeout) {
-				clearTimeout(timeout)
-			}
+			clearTimeout(this._stoppedSpeakingTimeout)
 
 			this._speaking = true
 
@@ -90,11 +97,9 @@ export default class SpeakingMonitor extends TrackSink {
 		})
 
 		this._audioMonitor.on('stopped_speaking', () => {
-			if (timeout) {
-				clearTimeout(timeout)
-			}
+			clearTimeout(this._stoppedSpeakingTimeout)
 
-			timeout = setTimeout(() => {
+			this._stoppedSpeakingTimeout = setTimeout(() => {
 				this._speaking = false
 
 				if (this._audioEnabled) {

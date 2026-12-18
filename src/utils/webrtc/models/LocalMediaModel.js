@@ -300,10 +300,6 @@ LocalMediaModel.prototype = {
 	},
 
 	_handleStoppedSpeaking() {
-		if (!this.get('audioAvailable')) {
-			return
-		}
-
 		this.set('speaking', false)
 	},
 
@@ -316,10 +312,6 @@ LocalMediaModel.prototype = {
 	},
 
 	_handleStoppedSpeakingWhileMuted() {
-		if (!this.get('audioAvailable')) {
-			return
-		}
-
 		this.set('speakingWhileMuted', false)
 	},
 
