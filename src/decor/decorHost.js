@@ -26,7 +26,7 @@ export const decorState = reactive({
 	available: false, // на сервере есть оформление (для переключателя в настройках)
 	disabled: localStorage.getItem(LS_DISABLED) === '1',
 	activeTheme: null, // id запущенной темы
-	labels: null, // подписи выключателя от сервера — на языке пользователя
+	labels: /** @type {{ title?: string, description?: string }|null} */ (null), // подписи выключателя от сервера — на языке пользователя
 })
 
 let calendar = null
@@ -61,11 +61,21 @@ function watchCalls() {
 
 const b64 = (s) => Uint8Array.from(atob(s.trim()), (c) => c.charCodeAt(0))
 
-/** Активна ли дата «ММ-ДД» в интервале [from, to] включительно (через Новый год — тоже) */
+/**
+ * Активна ли дата «ММ-ДД» в интервале [from, to] включительно (через Новый год — тоже)
+ *
+ * @param md
+ * @param from
+ * @param to
+ */
 function inRange(md, from, to) {
 	return from <= to ? (md >= from && md <= to) : (md >= from || md <= to)
 }
 
+/**
+ *
+ * @param cal
+ */
 function pickTheme(cal) {
 	if (!cal || cal.mode === 'off' || decorState.disabled) {
 		return null
@@ -79,6 +89,9 @@ function pickTheme(cal) {
 	return themes.find((t) => t.enabled && inRange(md, t.from, t.to)) || null
 }
 
+/**
+ *
+ */
 async function fetchCalendar() {
 	const res = await axios.get(generateOcsUrl('apps/talk_decor/api/v1/calendar'))
 	calendar = res.data.ocs.data
@@ -91,6 +104,10 @@ async function fetchCalendar() {
 	}
 }
 
+/**
+ *
+ * @param theme
+ */
 async function verifiedModuleUrl(theme) {
 	if (!crypto?.subtle) {
 		throw new Error('WebCrypto недоступен')
@@ -107,6 +124,9 @@ async function verifiedModuleUrl(theme) {
 	return URL.createObjectURL(new Blob([js.data], { type: 'text/javascript' }))
 }
 
+/**
+ *
+ */
 function stopTheme() {
 	if (running) {
 		try {
@@ -120,7 +140,20 @@ function stopTheme() {
 	decorState.activeTheme = null
 }
 
-async function apply() {
+/** Темы запускаются по очереди: параллельные вызовы (команда сервера, таймер, выключатель) запустили бы две сразу */
+let applying = Promise.resolve()
+/**
+ *
+ */
+function apply() {
+	applying = applying.catch(() => {}).then(applyNow)
+	return applying
+}
+
+/**
+ *
+ */
+async function applyNow() {
 	const theme = pickTheme(calendar)
 	if (!theme) {
 		stopTheme()
@@ -155,6 +188,9 @@ async function apply() {
 	}
 }
 
+/**
+ *
+ */
 async function refresh() {
 	if (loading) {
 		return loading
@@ -176,7 +212,11 @@ async function refresh() {
 	return loading
 }
 
-/** Подписка на notify_push: та же библиотека в браузере (приложение уведомлений) и в десктопе держит общие window._notify_push_* */
+/**
+ * Подписка на notify_push: та же библиотека в браузере (приложение уведомлений) и в десктопе держит общие window._notify_push_
+ *
+ * @param attempt
+ */
 function listenPush(attempt = 0) {
 	const listeners = window._notify_push_listeners
 	if (!listeners) {
@@ -210,7 +250,11 @@ export function initDecor() {
 	})
 }
 
-/** Личный переключатель из настроек Talk */
+/**
+ * Личный переключатель из настроек Talk
+ *
+ * @param disabled
+ */
 export async function setDecorDisabled(disabled) {
 	decorState.disabled = disabled
 	localStorage.setItem(LS_DISABLED, disabled ? '1' : '0')
