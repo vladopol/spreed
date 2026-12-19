@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -345,6 +345,16 @@ describe('VideoBottomBar.vue', () => {
 					await screenSharingIndicator.trigger('click')
 
 					expect(emit).toHaveBeenCalledWith('switch-screen-to-id', PEER_ID)
+				})
+
+				test('component does nothing if the screen is already in the main area', async () => {
+					componentProps.sharedData.screenVisible = true
+					const wrapper = mountVideoBottomBar(componentProps)
+					const screenSharingIndicator = findNcButton(wrapper, screenSharingAriaLabel)
+					await screenSharingIndicator.trigger('click')
+
+					expect(callViewStore.selectedVideoPeerId).toBe(null)
+					expect(emit).not.toHaveBeenCalled()
 				})
 			})
 

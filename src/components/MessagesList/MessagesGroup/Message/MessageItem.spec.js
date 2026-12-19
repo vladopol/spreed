@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2021 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -610,6 +610,99 @@ describe('MessageItem.vue', () => {
 			await flushPromises()
 			expect(wrapper.findComponent(ReactionsWrapper).exists()).toBe(false)
 			expect(wrapper.findComponent(MessageButtonsBar).exists()).toBe(false)
+		})
+	})
+
+	describe('context menu', () => {
+		beforeEach(() => {
+			store = createStore(testStoreConfig)
+			messageProps.message.sendingFailure = 'timeout'
+		})
+
+		test('opens the actions menu on right-click', async () => {
+			const wrapper = mountMessage(messageProps)
+
+			const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+			wrapper.find('.message').element.dispatchEvent(event)
+			await flushPromises()
+
+			expect(event.defaultPrevented).toBe(true)
+			expect(wrapper.findComponent(NcActions).exists()).toBe(true)
+		})
+
+		test('keeps the native menu when holding Shift', async () => {
+			const wrapper = mountMessage(messageProps)
+
+			const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true })
+			wrapper.find('.message').element.dispatchEvent(event)
+			await flushPromises()
+
+			expect(event.defaultPrevented).toBe(false)
+			expect(wrapper.findComponent(NcActions).exists()).toBe(false)
+		})
+
+		test('keeps the native menu when the actions menu is already open', async () => {
+			const wrapper = mountMessage(messageProps)
+			const message = wrapper.find('.message').element
+
+			message.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+			await flushPromises()
+			expect(wrapper.findComponent(NcActions).exists()).toBe(true)
+
+			const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+			message.dispatchEvent(event)
+			await flushPromises()
+
+			expect(event.defaultPrevented).toBe(false)
+		})
+
+		test('closes the actions menu on right-click outside of the message', async () => {
+			const wrapper = mountMessage(messageProps)
+
+			wrapper.find('.message').element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+			await flushPromises()
+			expect(wrapper.findComponent(NcActions).exists()).toBe(true)
+
+			document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+			await flushPromises()
+
+			expect(wrapper.findComponent(NcActions).exists()).toBe(false)
+		})
+
+		test('closes the reactions menu on right-click outside of the message', async () => {
+			const wrapper = mountMessage(messageProps)
+			wrapper.vm.isReactionsMenuOpen = true
+			await flushPromises()
+
+			document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+			await flushPromises()
+
+			expect(wrapper.vm.isReactionsMenuOpen).toBe(false)
+		})
+
+		test('keeps the native menu on links', async () => {
+			const wrapper = mountMessage(messageProps)
+			const link = document.createElement('a')
+			wrapper.find('.message-body').element.appendChild(link)
+
+			const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+			link.dispatchEvent(event)
+			await flushPromises()
+
+			expect(event.defaultPrevented).toBe(false)
+			expect(wrapper.findComponent(NcActions).exists()).toBe(false)
+		})
+
+		test('does not open the menu for deleted messages', async () => {
+			messageProps.message.messageType = MESSAGE.TYPE.COMMENT_DELETED
+			const wrapper = mountMessage(messageProps)
+
+			const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+			wrapper.find('.message').element.dispatchEvent(event)
+			await flushPromises()
+
+			expect(event.defaultPrevented).toBe(false)
+			expect(wrapper.findComponent(NcActions).exists()).toBe(false)
 		})
 	})
 
