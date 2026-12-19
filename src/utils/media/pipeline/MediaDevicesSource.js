@@ -187,9 +187,15 @@ export default class MediaDevicesSource extends TrackSource {
 			console.error('More than a single audio track returned by getUserMedia, only the first one will be used')
 		}
 
-		const videoTrack = stream.getVideoTracks().length > 0 ? stream.getVideoTracks()[0] : null
+		let videoTrack = stream.getVideoTracks().length > 0 ? stream.getVideoTracks()[0] : null
 		if (stream.getVideoTracks().length > 1) {
 			console.error('More than a single video track returned by getUserMedia, only the first one will be used')
+		}
+
+		if (videoTrack && (!this._videoAllowed || !this._videoActive)) {
+			// Disabled while the camera was being started: release it
+			videoTrack.stop()
+			videoTrack = null
 		}
 
 		this._setOutputTrack('audio', audioTrack)
@@ -413,6 +419,14 @@ export default class MediaDevicesSource extends TrackSource {
 			const track = stream.getTracks()[0]
 			if (stream.getTracks().length > 1) {
 				console.error('More than a single video track returned by getUserMedia, only the first one will be used')
+			}
+
+			if (!this._active || !this._videoAllowed || !this._videoActive) {
+				// Disabled while the camera was being started: release it
+				track.stop()
+				resetPendingVideoInputIdChangedCount()
+
+				return
 			}
 
 			if (this.getOutputTrack('video')) {

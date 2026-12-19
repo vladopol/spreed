@@ -954,6 +954,36 @@ describe('MediaDevicesSource', () => {
 			expect(mediaDevicesSource.getOutputTrack('video')).toBe(getUserMediaVideoTrack)
 		})
 
+		test('deactivate while the camera is being started releases it', async () => {
+			mediaDevicesManager.set('audioInputId', 'audio-device')
+			mediaDevicesManager.set('videoInputId', 'video-device')
+			getUserMediaAudioTrack = newMediaStreamTrackMock('audio', 'audio')
+			getUserMediaVideoTrack = newMediaStreamTrackMock('video', 'video')
+
+			mediaDevicesSource.setVideoActive(false)
+			await mediaDevicesSource.start(retryNoVideoCallback)
+
+			mediaDevicesSource.setVideoActive(true)
+			mediaDevicesSource.setVideoActive(false)
+			await new Promise(process.nextTick)
+
+			expect(mediaDevicesSource.getOutputTrack('video')).toBe(null)
+			expect(getUserMediaVideoTrack.stop).toHaveBeenCalledTimes(1)
+		})
+
+		test('deactivate while starting releases the camera', async () => {
+			getUserMediaAudioTrack = newMediaStreamTrackMock('audio', 'audio')
+			getUserMediaVideoTrack = newMediaStreamTrackMock('video', 'video')
+
+			const started = mediaDevicesSource.start(retryNoVideoCallback)
+			mediaDevicesSource.setVideoActive(false)
+			await started
+
+			expect(mediaDevicesSource.getOutputTrack('audio')).toBe(getUserMediaAudioTrack)
+			expect(mediaDevicesSource.getOutputTrack('video')).toBe(null)
+			expect(getUserMediaVideoTrack.stop).toHaveBeenCalledTimes(1)
+		})
+
 		test('deactivate and activate again before starting does not grab', () => {
 			mediaDevicesManager.set('videoInputId', 'video-device')
 
