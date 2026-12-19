@@ -25,6 +25,7 @@ import { EventBus } from '../services/EventBus.ts'
 import { useChatStore } from '../stores/chat.ts'
 import { useChatExtrasStore } from '../stores/chatExtras.ts'
 import { useGuestNameStore } from '../stores/guestName.ts'
+import { useTokenStore } from '../stores/token.ts'
 import { isAxiosErrorResponse } from '../types/guards.ts'
 import { debugTimer } from '../utils/debugTimer.ts'
 import { isFileShareMessage, tryLocalizeDeletedMessage, tryLocalizeSystemMessage } from '../utils/message.ts'
@@ -49,6 +50,8 @@ let pollingTimeout: ReturnType<typeof setTimeout> | undefined
 let expirationInterval: ReturnType<typeof setInterval> | undefined
 let pollingErrorTimeout = 1_000
 let chatRelaySupported: boolean | null = null
+/** What the signaling said about chat relay when it joined each conversation */
+const knownChatRelaySupport = new Map<string, boolean>()
 let fallbackPollInterval: ReturnType<typeof setInterval> | undefined
 
 /**
@@ -60,6 +63,7 @@ export function useGetMessagesProvider() {
 	const chatStore = useChatStore()
 	const chatExtrasStore = useChatExtrasStore()
 	const guestNameStore = useGuestNameStore()
+	const tokenStore = useTokenStore()
 
 	const currentToken = useGetToken()
 	const contextThreadId = useGetThreadId()
@@ -141,7 +145,11 @@ export function useGetMessagesProvider() {
 			}
 			if (oldToken && oldToken !== newToken) {
 				store.dispatch('cancelPollNewMessages', { requestId: oldToken })
-				chatRelaySupported = null
+				// Coming back to the conversation of an ongoing call: the signaling
+				// is still joined there and does not announce its features again
+				chatRelaySupported = (newToken && newToken === tokenStore.activeCallToken)
+					? knownChatRelaySupport.get(newToken) ?? null
+					: null
 				clearInterval(fallbackPollInterval)
 				clearTimeout(pollingTimeout)
 				pollingTimeout = undefined
@@ -618,8 +626,17 @@ export function useGetMessagesProvider() {
 	 *
 	 * @param payload
 	 * @param payload."0" - list of supported features
+	 * @param payload."1" - conversation joined by the signaling connection
 	 */
-	async function checkChatRelaySupport([features]: [string[], string]) {
+	async function checkChatRelaySupport([features, roomToken]: [string[], string]) {
+		if (roomToken) {
+			knownChatRelaySupport.set(roomToken, features.includes('chat-relay'))
+			if (tokenStore.activeCallToken && roomToken !== currentToken.value) {
+				// With two connections this is not about the viewed conversation
+				return
+			}
+		}
+
 		if (features.includes('chat-relay')) {
 			chatRelaySupported = true
 		} else {

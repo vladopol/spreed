@@ -174,6 +174,43 @@ describe('useGetMessages', () => {
 		}))
 	})
 
+	test('receives relayed messages at once when coming back to the conversation of the call', async () => {
+		const conversations = Object.fromEntries([TOKEN, 'other-token'].map((token) => [token, {
+			token,
+			lastReadMessage: 41,
+			lastMessage: { id: 41, token },
+		}]))
+		useStore.mockReturnValue({
+			dispatch: dispatchMock,
+			getters: {
+				conversation: (token) => conversations[token],
+				findParticipant: () => ({ attendeeId: 'attendee-1' }),
+				isInLobby: false,
+				message: () => undefined,
+			},
+			state: { messagesStore: { messages: { [TOKEN]: {}, 'other-token': {} } } },
+		})
+		await mountGetMessages()
+		const { useTokenStore } = await import('../../stores/token.ts')
+		useTokenStore().activeCallToken = TOKEN
+		EventBus.emit('signaling-supported-features', [['chat-relay'], TOKEN])
+		await flushPromises()
+
+		mocks.token.current.value = 'other-token'
+		await flushPromises()
+		mocks.token.current.value = TOKEN
+		await flushPromises()
+		dispatchMock.mockClear()
+
+		EventBus.emit('signaling-message-received', {
+			token: TOKEN,
+			message: { id: 43, token: TOKEN, actorType: 'users', systemMessage: '', message: 'new', messageParameters: {} },
+		})
+		await flushPromises()
+
+		expect(dispatchMock).toHaveBeenCalledWith('processMessage', expect.objectContaining({ token: TOKEN, fromRealtime: true }))
+	})
+
 	test('does not store cursor 0 when the first forward poll fails with no known messages', async () => {
 		useStore.mockReturnValue({
 			dispatch: dispatchMock,
