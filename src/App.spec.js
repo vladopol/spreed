@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -16,6 +16,12 @@ vi.mock('@nextcloud/vue/components/NcContent', () => ({
 }))
 vi.mock('@nextcloud/vue/components/NcAppContent', () => ({
 	default: { name: 'NcAppContent', template: '<div><slot /></div>' },
+}))
+
+// Asks the server for the decorations
+vi.mock('./decor/decorHost.js', async () => ({
+	...await vi.importActual('./decor/decorHost.js'),
+	initDecor: vi.fn(),
 }))
 
 vi.mock('./utils/webrtc/browseSignaling.js', () => ({
@@ -168,6 +174,74 @@ describe('App.vue', () => {
 			expect(destroyBrowseSignaling).toHaveBeenCalled()
 			// The target has to be joined for real, so the call can move there
 			expect(joinConversation).toHaveBeenCalled()
+		})
+	})
+
+	describe('leaving a conversation browsed during a call', () => {
+		const HOME = { name: 'root', params: {}, fullPath: '/apps/spreed' }
+
+		beforeEach(() => {
+			tokenStore.activeCallToken = CALL_TOKEN
+			tokenStore.browseConversationToken = OTHER_TOKEN
+			wrapper.vm.activeBrowseCallToken = CALL_TOKEN
+		})
+
+		it('asks before the call is left for the home page', async () => {
+			const next = vi.fn()
+
+			guard(HOME, route(OTHER_TOKEN), next)
+			await flushPromises()
+
+			expect(wrapper.vm.warnLeaving).toBe(true)
+			expect(next).not.toHaveBeenCalled()
+			expect(leaveConversation).not.toHaveBeenCalled()
+		})
+
+		it('leaves the conversation of the call, not the browsed one', async () => {
+			wrapper.vm.skipLeaveWarning = true
+			const next = vi.fn()
+
+			guard(HOME, route(OTHER_TOKEN), next)
+			await flushPromises()
+
+			expect(destroyBrowseSignaling).toHaveBeenCalled()
+			expect(leaveConversation.mock.calls.map(([, payload]) => payload.token)).toEqual([CALL_TOKEN])
+			expect(next).toHaveBeenCalled()
+		})
+
+		it('moves the call to another conversation', async () => {
+			await wrapper.vm.joinCallAutomatically(TOKEN)
+			expect(wrapper.vm.callMigrationToken).toBe(TOKEN)
+
+			guard(route(TOKEN), route(OTHER_TOKEN), vi.fn())
+			await flushPromises()
+
+			expect(mountBrowseSignaling).not.toHaveBeenCalled()
+			expect(leaveConversation.mock.calls.map(([, payload]) => payload.token)).toEqual([CALL_TOKEN])
+			expect(joinConversation.mock.calls.map(([, payload]) => payload.token)).toEqual([TOKEN])
+		})
+
+		it('joins the browsed conversation only after the secondary session is gone', async () => {
+			await flushPromises()
+			let finishDestroying
+			destroyBrowseSignaling.mockReturnValueOnce(new Promise((resolve) => {
+				finishDestroying = resolve
+			}))
+			// vue-router logs next() as deprecated, see the initial navigation
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			await router.push({ name: 'conversation', params: { token: OTHER_TOKEN } })
+			warn.mockRestore()
+			await flushPromises()
+			vi.clearAllMocks()
+
+			tokenStore.activeCallToken = ''
+			await flushPromises()
+			expect(joinConversation).not.toHaveBeenCalled()
+
+			finishDestroying()
+			await flushPromises()
+			expect(leaveConversation.mock.calls.map(([, payload]) => payload.token)).toEqual([CALL_TOKEN])
+			expect(joinConversation.mock.calls.map(([, payload]) => payload.token)).toEqual([OTHER_TOKEN])
 		})
 	})
 

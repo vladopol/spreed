@@ -408,7 +408,8 @@ function usersInCallChanged(signaling, users) {
 		&& localUserInCall) {
 		console.info('Force leaving the call for current participant')
 		store.dispatch('leaveCall', {
-			token: tokenStore.token,
+			// Not the viewed conversation: another one may be browsed during the call
+			token: tokenStore.activeCallToken || tokenStore.token,
 			participantIdentifier: actorStore.participantIdentifier,
 		})
 

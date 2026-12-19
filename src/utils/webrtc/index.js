@@ -550,16 +550,17 @@ async function signalingJoinCallForRecording(token, settings, internalClientAuth
  * @return {Promise<void>}
  */
 async function signalingLeaveCall(token, all = false) {
-	sentVideoQualityThrottler.destroy()
+	// These may be gone already: leaving has to reach the signaling nevertheless
+	sentVideoQualityThrottler?.destroy()
 	sentVideoQualityThrottler = null
 
-	speakingStatusHandler.destroy()
+	speakingStatusHandler?.destroy()
 	speakingStatusHandler = null
 
-	callAnalyzer.destroy()
+	callAnalyzer?.destroy()
 	callAnalyzer = null
 
-	callParticipantsAudioPlayer.destroy()
+	callParticipantsAudioPlayer?.destroy()
 	callParticipantsAudioPlayer = null
 
 	if (tokensInSignaling[token]) {
@@ -574,12 +575,13 @@ async function signalingLeaveCall(token, all = false) {
  * @return {Promise<void>}
  */
 async function signalingLeaveConversation(token) {
-	if (tokenStore.activeCallToken === token) {
-		// Leaving the room the call is held in would end the call. The call is
-		// left first (which clears the active call token), so reaching this with
-		// the call still ongoing means something is leaving the conversation
-		// behind the call's back.
-		console.info('Not leaving', token, '- its call is still ongoing')
+	if (tokenStore.activeCallToken) {
+		// The signaling session is in the room the call is held in, and leaving
+		// any room takes it out of there and ends the call. The call is left
+		// first (which clears the active call token), so reaching this with a
+		// call still ongoing means something is leaving the conversation behind
+		// the call's back.
+		console.info('Not leaving', token, '- a call is still ongoing in', tokenStore.activeCallToken)
 		return
 	}
 

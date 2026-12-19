@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -7,6 +7,7 @@ import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { PRIVACY } from '../../constants.ts'
 import { getTalkConfig } from '../../services/CapabilitiesManager.ts'
+import { EventBus } from '../../services/EventBus.ts'
 import { fetchSignalingSettings } from '../../services/signalingService.js'
 import { getBrowseSessionRequestConfig } from '../../services/talkSessionUniqueTabId.ts'
 import store from '../../store/index.js'
@@ -75,6 +76,13 @@ async function restJoinBrowseSession(token) {
 		return null
 	}
 }
+
+// The session was lost and opened again, see "joinConversation" in the participants store
+EventBus.on('browse-session-renewed', ({ token, sessionId }) => {
+	if (browseSignaling && browseToken === token) {
+		browseSignaling.joinRoom(token, sessionId)
+	}
+})
 
 /**
  * REST-leave the secondary Talk session.
@@ -176,7 +184,13 @@ async function openConnection(token) {
 		return false
 	}
 
-	browseSignaling = Signaling.createConnection(settings)
+	const connection = Signaling.createConnection(settings)
+	browseSignaling = connection
+	// The authentication token expired: the connection waits for new settings
+	// before it connects again
+	connection.on('updateSettings', async () => {
+		connection.setSettings(await fetchSignalingSettingsForBrowse(browseToken ?? token))
+	})
 
 	if (enableTypingIndicators) {
 		browseTypingHandler = new SignalingTypingHandler(store)

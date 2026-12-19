@@ -182,7 +182,7 @@ LocalMediaModel.prototype = {
 	},
 
 	_setInitialState(localStream) {
-		this.set('token', this._tokenStore.token)
+		this.set('token', this._tokenStore.activeCallToken || this._tokenStore.token)
 
 		this._updateMediaAvailability(localStream)
 

@@ -20,7 +20,6 @@
 </template>
 
 <script>
-import { initDecor } from './decor/decorHost.js'
 import { getCurrentUser } from '@nextcloud/auth'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -56,6 +55,7 @@ import { watchJoinedConversation } from './composables/useJoinedConversation.ts'
 import { useRecordingStatusSync } from './composables/useRecordingStatusSync.ts'
 import { useSessionIssueHandler } from './composables/useSessionIssueHandler.ts'
 import { CONVERSATION, PARTICIPANT } from './constants.ts'
+import { initDecor } from './decor/decorHost.js'
 import BrowserStorage from './services/BrowserStorage.js'
 import { EventBus } from './services/EventBus.ts'
 import { leaveConversationSync } from './services/participantsService.js'
@@ -66,6 +66,7 @@ import { useSidebarStore } from './stores/sidebar.ts'
 import { useTokenStore } from './stores/token.ts'
 import { checkBrowser } from './utils/browserCheck.ts'
 import { hasExternalCallService } from './utils/conversation.ts'
+import { getRouteAfterLeaving } from './utils/homeRoute.ts'
 import { destroyBrowseSignaling, mountBrowseSignaling, unmountBrowseSignaling } from './utils/webrtc/browseSignaling.js'
 import { signalingKill } from './utils/webrtc/index.js'
 
@@ -174,16 +175,24 @@ export default {
 			return this.$store.getters.isSendingMessages
 		},
 
+		/**
+		 * The conversation whose call is ongoing, not necessarily the viewed
+		 * one: another one may be browsed during the call. '' without a call.
+		 *
+		 * @return {string}
+		 */
+		ongoingCallToken() {
+			return this.tokenStore.activeCallToken || (this.isInCall ? this.token : '')
+		},
+
 		warnLeaving() {
-			return !this.isLeavingAfterSessionIssue && this.isInCall
+			return !this.isLeavingAfterSessionIssue && !!this.ongoingCallToken
 		},
 
 		/**
 		 * Whether the call the secondary browse session accompanies (see
 		 * `activeBrowseCallToken`) is still ongoing. Used to disconnect that
-		 * session once the call ends, including when it ends remotely. Depends
-		 * on the reactive `isInCall` getter for a real token, so it updates when
-		 * the call ends.
+		 * session once the call ends, including when it ends remotely.
 		 *
 		 * @return {boolean}
 		 */
@@ -233,18 +242,31 @@ export default {
 			},
 		},
 
-		browsedCallStillActive(active) {
+		async browsedCallStillActive(active) {
 			// The call ended (possibly remotely): the secondary session has
 			// nothing left to accompany, so disconnect it. If another
 			// conversation is being viewed at that moment, join it properly.
-			if (this.activeBrowseCallToken && !active) {
-				const endedCallToken = this.activeBrowseCallToken
-				this.activeBrowseCallToken = null
-				destroyBrowseSignaling()
-				if (this.token && this.token !== endedCallToken
-					&& !this.tokenStore.currentConversationIsJoinedWithCall) {
-					this.$store.dispatch('joinConversation', { token: this.token })
-				}
+			if (!this.activeBrowseCallToken || active) {
+				return
+			}
+			const endedCallToken = this.activeBrowseCallToken
+			const browsedToken = this.token
+			this.activeBrowseCallToken = null
+			// Awaited: until the secondary session is gone the requests for the
+			// browsed conversation are sent as that session, joining included
+			await destroyBrowseSignaling()
+			if (!browsedToken || browsedToken === endedCallToken) {
+				return
+			}
+			// Anything that happened meanwhile (another navigation, a new call)
+			// takes care of the sessions itself
+			const isStillViewed = () => this.token === browsedToken && !this.tokenStore.activeCallToken
+			if (!isStillViewed()) {
+				return
+			}
+			await this.$store.dispatch('leaveConversation', { token: endedCallToken })
+			if (isStillViewed() && !this.tokenStore.currentConversationIsJoinedWithCall) {
+				await this.$store.dispatch('joinConversation', { token: browsedToken })
 			}
 		},
 
@@ -324,12 +346,24 @@ export default {
 				signalingKill()
 				if (!this.isLeavingAfterSessionIssue) {
 					leaveConversationSync(this.token)
+					if (this.ongoingCallToken && this.ongoingCallToken !== this.token) {
+						leaveConversationSync(this.ongoingCallToken)
+					}
 				}
 			}
 		})
 
 		EventBus.on('switch-to-conversation', async (params) => {
 			await this.joinCallAutomatically(params.token)
+
+			if (this.callMigrationToken === params.token && this.token === params.token) {
+				// The call moves to the conversation that is being browsed: there
+				// is nowhere to navigate, only the sessions have to change
+				this.callMigrationToken = null
+				await this.leaveOngoingCall()
+				this.$store.dispatch('joinConversation', { token: params.token })
+				return
+			}
 
 			this.skipLeaveWarning = true
 			this.$router.push({ name: 'conversation', params: { token: params.token } })
@@ -347,18 +381,18 @@ export default {
 					this.refreshCurrentConversation()
 				} else {
 					console.info('Conversation received, but the current conversation is not in the list. Redirecting to /apps/spreed/not-found')
-					this.skipLeaveWarning = true
-					this.$router.push({ name: 'notfound' })
+					this.redirectFrom(this.token, 'notfound')
 				}
 			}
 		})
 
 		EventBus.on('forbidden-route', (params) => {
-			this.$router.push({ name: 'forbidden' })
+			this.redirectFrom(this.token, 'forbidden')
 		})
 
 		const beforeRouteChangeListener = async (to, from, next) => {
-			if (this.isNextcloudTalkHashDirty) {
+			// Not during a call: the reload would end it
+			if (this.isNextcloudTalkHashDirty && !this.ongoingCallToken) {
 				// Nextcloud Talk configuration changed, reload the page when changing configuration
 				window.location = generateUrl('call/' + to.params.token)
 				return
@@ -379,16 +413,20 @@ export default {
 			// nobody is looking at, with no controls to end it.
 			const isCallMigration = this.callMigrationToken !== null
 				&& to.params.token === this.callMigrationToken
-			// The conversation left behind is the browsed one, which the
-			// secondary session leaves on its own below. Leaving it again as the
-			// primary session would address a session the server does not have.
+			// The conversation left behind may be the browsed one, which the
+			// secondary session leaves on its own. Leaving it again as the
+			// primary session would address a session the server does not have,
+			// and end the call by leaving the signaling room it is held in.
 			let skipLeavingPreviousConversation = false
 			if (isCallMigration) {
 				this.callMigrationToken = null
-				skipLeavingPreviousConversation = !!this.activeBrowseCallToken
-					&& from.params.token !== activeCallToken
-				this.activeBrowseCallToken = null
-				await destroyBrowseSignaling()
+			}
+			if (activeCallToken && (isCallMigration || to.name !== 'conversation')) {
+				// The call is either moved or left for good (the home page, which
+				// shows no call): leave the conversation it is held in, whichever
+				// one is viewed
+				skipLeavingPreviousConversation = true
+				await this.leaveOngoingCall()
 			}
 
 			if (!isCallMigration && activeCallToken && to.name === 'conversation' && from.params.token !== to.params.token) {
@@ -471,7 +509,7 @@ export default {
 			if (from.name === 'conversation' && to.name === 'conversation' && from.params.token === to.params.token) {
 				// Navigating within the same conversation
 				beforeRouteChangeListener(to, from, next)
-			} else if (!this.warnLeaving || this.skipLeaveWarning || this.isVoiceRoom(from.params.token) || to.name === 'conversation') {
+			} else if (!this.warnLeaving || this.skipLeaveWarning || this.isVoiceRoom(this.ongoingCallToken) || to.name === 'conversation') {
 				// Safe to navigate
 				// Note: voice rooms are intended to be left without confirmation.
 				// Note: navigating to another conversation during a call keeps the
@@ -481,7 +519,7 @@ export default {
 				spawnDialog(ConfirmDialog, {
 					name: t('spreed', 'Leave call'),
 					message: t('spreed', 'Navigating away from the page will leave the call in {conversation}', {
-						conversation: this.currentConversation?.displayName ?? '',
+						conversation: this.$store.getters.conversation(this.ongoingCallToken)?.displayName ?? '',
 					}),
 					buttons: [
 						{
@@ -523,7 +561,7 @@ export default {
 		},
 
 		preventUnload(event) {
-			if ((!this.warnLeaving && !this.isSendingMessages) || this.isVoiceRoom(this.token)) {
+			if ((!this.warnLeaving && !this.isSendingMessages) || this.isVoiceRoom(this.ongoingCallToken || this.token)) {
 				return
 			}
 
@@ -550,12 +588,10 @@ export default {
 			} catch (exception) {
 				if (exception.response?.status === 404) {
 					console.info('Conversation received, but the current conversation is not in the list. Redirecting to /apps/spreed/not-found')
-					this.skipLeaveWarning = true
-					this.$router.push({ name: 'notfound' })
+					this.redirectFrom(token, 'notfound')
 				} else if (exception.response?.status === 403) {
 					console.info('Attendee/IP address is no longer authorized to participate (banned). Redirecting to /apps/spreed/forbidden')
-					this.skipLeaveWarning = true
-					this.$router.push({ name: 'forbidden' })
+					this.redirectFrom(token, 'forbidden')
 				} else {
 					console.error('Error getting room data', exception)
 					showError(t('spreed', 'Error occurred when getting the conversation information'))
@@ -609,13 +645,48 @@ export default {
 		},
 
 		openRoot() {
-			if (this.$route.name !== 'root' && !this.isInCall) {
+			if (this.$route.name !== 'root' && !this.ongoingCallToken) {
 				this.$router.push({ name: 'root' })
 			}
 		},
 
-		async joinCallAutomatically(targetToken, prevToken = this.token) {
-			if (this.isInCall) {
+		/**
+		 * Leave the ongoing call and the conversation it is held in, along with
+		 * the secondary session of a conversation browsed meanwhile
+		 */
+		async leaveOngoingCall() {
+			const token = this.tokenStore.activeCallToken
+			this.activeBrowseCallToken = null
+			await destroyBrowseSignaling()
+			if (!token) {
+				return
+			}
+			if (hasExternalCallService(this.$store.getters.conversation(token))) {
+				this.callViewStore.leaveExternalCall()
+			}
+			await this.$store.dispatch('leaveConversation', { token })
+		},
+
+		/**
+		 * A conversation is not accessible (any more): show why, or go back to
+		 * the call when that conversation was only browsed during it
+		 *
+		 * @param {string} token conversation that is not accessible
+		 * @param {string} name route explaining the reason
+		 */
+		redirectFrom(token, name) {
+			const route = getRouteAfterLeaving(token)
+			if (route.name === 'conversation') {
+				showError(t('spreed', 'Error occurred when getting the conversation information'))
+				this.$router.push(route)
+				return
+			}
+			this.skipLeaveWarning = true
+			this.$router.push({ name })
+		},
+
+		async joinCallAutomatically(targetToken, prevToken = this.ongoingCallToken) {
+			if (this.ongoingCallToken) {
 				// The call moves with the user: the navigation that follows has
 				// to join the target conversation for real, so that the call can
 				// be joined there.

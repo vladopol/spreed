@@ -339,6 +339,7 @@ import { useConversationTagsStore } from '../../../stores/conversationTags.ts'
 import { isClassifiedConversation } from '../../../utils/conversation.ts'
 import { formatDateTime, getDiffInDays } from '../../../utils/formattedTime.ts'
 import { copyConversationLinkToClipboard } from '../../../utils/handleUrl.ts'
+import { getRouteAfterLeaving } from '../../../utils/homeRoute.ts'
 
 const supportsArchive = hasTalkFeature('local', 'archived-conversations-v2')
 const supportImportantConversations = hasTalkFeature('local', 'important-conversations')
@@ -618,7 +619,7 @@ export default {
 
 			try {
 				if (this.isActive) {
-					await this.$router.push({ name: 'root' })
+					await this.$router.push(getRouteAfterLeaving(this.item.token))
 						.catch((failure) => !isNavigationFailure(failure, NavigationFailureType.duplicated) && Promise.reject(failure))
 				}
 				await this.$store.dispatch('deleteConversationFromServer', { token: this.item.token })
@@ -668,7 +669,7 @@ export default {
 
 			try {
 				if (this.isActive) {
-					await this.$router.push({ name: 'root' })
+					await this.$router.push(getRouteAfterLeaving(this.item.token))
 						.catch((failure) => !isNavigationFailure(failure, NavigationFailureType.duplicated) && Promise.reject(failure))
 				}
 				await this.$store.dispatch('removeCurrentUserFromConversation', { token: this.item.token })

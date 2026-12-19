@@ -134,6 +134,16 @@ export function useActiveSession() {
 	}
 
 	/**
+	 * The session of the viewed conversation is lost. While that conversation is
+	 * only browsed during a call the joined one is the call's, and not affected.
+	 */
+	function blockJoinedConversation() {
+		if (!tokenStore.activeCallToken || tokenStore.activeCallToken === token.value) {
+			tokenStore.updateLastJoinedConversationToken('')
+		}
+	}
+
+	/**
 	 * Mark the session as active, on the client and on the server.
 	 */
 	async function setSessionAsActive() {
@@ -160,7 +170,7 @@ export function useActiveSession() {
 			console.error(error)
 			if (isAxiosErrorResponse(error) && error.response?.status === 404) {
 				// In case of 404 - participant did not have a session, block UI to join call
-				tokenStore.updateLastJoinedConversationToken('')
+				blockJoinedConversation()
 				// Automatically try to join the conversation again
 				store.dispatch('joinConversation', { token: token.value })
 			} else {
@@ -198,7 +208,7 @@ export function useActiveSession() {
 			currentState.value = SESSION.STATE.ACTIVE
 			if (isAxiosErrorResponse(error) && error.response?.status === 404) {
 				// In case of 404 - participant did not have a session, block UI to join call
-				tokenStore.updateLastJoinedConversationToken('')
+				blockJoinedConversation()
 				// Automatically try to join the conversation again
 				store.dispatch('joinConversation', { token: token.value })
 			}

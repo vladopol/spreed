@@ -1,10 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import axios from '@nextcloud/axios'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { EventBus } from '../../services/EventBus.ts'
 import appPinia from '../../stores/pinia.ts'
 import { useTokenStore } from '../../stores/token.ts'
 import Signaling from '../signaling.js'
@@ -62,6 +63,7 @@ function createConnectionStub() {
 		leaveRoom: vi.fn(() => Promise.resolve()),
 		disconnect: vi.fn(),
 		on: vi.fn(),
+		setSettings: vi.fn(),
 	}
 }
 
@@ -152,6 +154,27 @@ describe('browseSignaling', () => {
 		expect(Signaling.createConnection).not.toHaveBeenCalled()
 		expect(tokenStore.browseConversationToken).toBe('')
 		expect(getBrowseSignalingToken()).toBeNull()
+	})
+
+	test('gets new settings when the authentication token expired', async () => {
+		await mountBrowseSignaling(ROOM_B)
+		const connection = Signaling.createConnection.mock.results[0].value
+		const [, handler] = connection.on.mock.calls.find(([name]) => name === 'updateSettings')
+
+		await handler()
+
+		expect(connection.setSettings).toHaveBeenCalledWith(expect.objectContaining({ token: ROOM_B }))
+	})
+
+	test('joins the room again when the session was renewed', async () => {
+		await mountBrowseSignaling(ROOM_B)
+		const connection = Signaling.createConnection.mock.results[0].value
+		connection.joinRoom.mockClear()
+
+		EventBus.emit('browse-session-renewed', { token: ROOM_C, sessionId: 'new' })
+		expect(connection.joinRoom).not.toHaveBeenCalled()
+		EventBus.emit('browse-session-renewed', { token: ROOM_B, sessionId: 'new' })
+		expect(connection.joinRoom).toHaveBeenCalledWith(ROOM_B, 'new')
 	})
 
 	test('does not leave the call conversation on the secondary session', async () => {

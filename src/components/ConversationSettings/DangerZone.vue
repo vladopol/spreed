@@ -66,6 +66,7 @@ import { useGetToken } from '../../composables/useGetToken.ts'
 import { CONVERSATION } from '../../constants.ts'
 import { hasTalkFeature } from '../../services/CapabilitiesManager.ts'
 import { useTokenStore } from '../../stores/token.ts'
+import { getRouteAfterLeaving } from '../../utils/homeRoute.ts'
 
 const supportsArchive = hasTalkFeature('local', 'archived-conversations-v2')
 
@@ -161,7 +162,7 @@ export default {
 			}
 
 			if (this.token === this.conversation.token) {
-				this.$router.push({ name: 'root' })
+				this.$router.push(getRouteAfterLeaving(this.conversation.token))
 			}
 
 			try {
@@ -197,7 +198,7 @@ export default {
 			}
 
 			if (this.token === this.conversation.token) {
-				this.$router.push({ name: 'root' })
+				this.$router.push(getRouteAfterLeaving(this.conversation.token))
 			}
 
 			try {

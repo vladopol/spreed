@@ -48,6 +48,22 @@ import { messagePleaseTryToReload } from '../utils/talkDesktopUtils.ts'
 const tokenStore = useTokenStore(pinia)
 
 /**
+ * Open a new session for the conversation browsed during a call
+ *
+ * @param {object} context store context
+ * @param {string} token conversation token
+ */
+async function renewBrowseSession(context, token) {
+	try {
+		const response = await joinConversation({ token })
+		context.dispatch('addConversation', response.data.ocs.data)
+		EventBus.emit('browse-session-renewed', { token, sessionId: response.data.ocs.data.sessionId })
+	} catch (error) {
+		console.error('Failed to renew the session of the browsed conversation', token, error)
+	}
+}
+
+/**
  * Emit global event for user status update with the status from a participant
  *
  * @param {object} participant - a participant object
@@ -791,6 +807,10 @@ const actions = {
 
 		try {
 			const actualFlags = await joinCall(token, flags, silent, recordingConsent, silentFor, options)
+			if (actualFlags === undefined && tokenStore.activeCallToken === token) {
+				// Not joined: the signaling is not in this conversation
+				tokenStore.activeCallToken = ''
+			}
 			const updatedData = {
 				inCall: actualFlags,
 			}
@@ -906,6 +926,14 @@ const actions = {
 	 * @param {string} data.token - conversation token.
 	 */
 	async joinConversation(context, { token }) {
+		if (tokenStore.activeCallToken && tokenStore.activeCallToken !== token) {
+			// The conversation is only browsed during a call held elsewhere, and
+			// its session was lost. The own session, the joined conversation and
+			// the signaling stay those of the call.
+			await renewBrowseSession(context, token)
+			return
+		}
+
 		const forceJoin = SessionStorage.getItem('joined_conversation') === token
 		const actorStore = useActorStore()
 
@@ -966,7 +994,8 @@ const actions = {
 	 */
 	async leaveConversation(context, { token }) {
 		const actorStore = useActorStore()
-		if (context.getters.isInCall(token)) {
+		// A call still being joined is ongoing for the signaling already
+		if (context.getters.isInCall(token) || tokenStore.activeCallToken === token) {
 			await context.dispatch('leaveCall', {
 				token,
 				participantIdentifier: actorStore.participantIdentifier,
@@ -1072,12 +1101,13 @@ const actions = {
 
 		// Special handling for phone rooms, if a call was rejected
 		if (value.status === 'rejected') {
-			const conversation = context.rootGetters.conversation(tokenStore.token)
+			const callToken = tokenStore.activeCallToken || tokenStore.token
+			const conversation = context.rootGetters.conversation(callToken)
 
 			if (isConversationPhoneRoom(conversation)) {
 				const actorStore = useActorStore()
 				await context.dispatch('leaveCall', {
-					token: tokenStore.token,
+					token: callToken,
 					participantIdentifier: actorStore.participantIdentifier,
 					all: true,
 				})

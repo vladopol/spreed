@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -69,6 +69,15 @@ describe('signaling room guard', () => {
 		tokenStore.activeCallToken = CALL_ROOM
 
 		await signalingLeaveConversation(CALL_ROOM)
+
+		expect(signalingMock.leaveRoom).not.toHaveBeenCalled()
+	})
+
+	test('refuses to leave another conversation, as that would leave the room of the call', async () => {
+		await signalingJoinConversation(OTHER_ROOM, 'session-id')
+		tokenStore.activeCallToken = CALL_ROOM
+
+		await signalingLeaveConversation(OTHER_ROOM)
 
 		expect(signalingMock.leaveRoom).not.toHaveBeenCalled()
 	})

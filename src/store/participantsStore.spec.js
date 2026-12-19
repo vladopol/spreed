@@ -96,6 +96,8 @@ describe('participantsStore', () => {
 
 	beforeEach(() => {
 		setActivePinia(createPinia())
+		// The store module keeps the app-wide instance, shared by the tests
+		appTokenStore.activeCallToken = ''
 		guestNameStore = useGuestNameStore()
 		actorStore = useActorStore()
 		tokenStore = useTokenStore()
@@ -1001,6 +1003,22 @@ describe('participantsStore', () => {
 				.toStrictEqual(updatedParticipantData)
 
 			expect(joinedConversationEventMock).toHaveBeenCalledWith({ token: TOKEN })
+		})
+
+		test('keeps the state of the call when the session of a browsed conversation is renewed', async () => {
+			appTokenStore.activeCallToken = 'call-token'
+			testStoreConfig.actions.addConversation = vi.fn()
+			store = createStore(testStoreConfig)
+			SessionStorage.setItem('joined_conversation', 'call-token')
+			joinConversation.mockResolvedValue(generateOCSResponse({ payload: { ...participantData, sessionId: 'browse-session' } }))
+
+			await store.dispatch('joinConversation', { token: TOKEN })
+
+			expect(SessionStorage.getItem('joined_conversation')).toBe('call-token')
+			expect(actorStore.participantIdentifier.sessionId).not.toBe('browse-session')
+			expect(joinedConversationEventMock).not.toHaveBeenCalled()
+			expect(EventBus.emit).toHaveBeenCalledWith('browse-session-renewed', { token: TOKEN, sessionId: 'browse-session' })
+			SessionStorage.removeItem('joined_conversation')
 		})
 
 		describe('force join on error', () => {

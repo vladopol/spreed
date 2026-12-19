@@ -17,6 +17,7 @@ import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import ConfirmDialog from '../../components/UIShared/ConfirmDialog.vue'
 import { CONVERSATION } from '../../constants.ts'
 import { getTalkConfig, hasTalkFeature } from '../../services/CapabilitiesManager.ts'
+import { getRouteAfterLeaving } from '../../utils/homeRoute.ts'
 
 const props = defineProps<{
 	token: string
@@ -92,7 +93,7 @@ const descriptionLabel = computed(() => {
 async function deleteEventConversation() {
 	try {
 		if (route?.params?.token === props.token) {
-			await router.push({ name: 'root' })
+			await router.push(getRouteAfterLeaving(props.token))
 				.catch((failure) => !isNavigationFailure(failure, NavigationFailureType.duplicated) && Promise.reject(failure))
 		}
 		await store.dispatch('deleteConversationFromServer', { token: props.token })
